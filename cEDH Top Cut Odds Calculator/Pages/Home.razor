@@ -1,0 +1,49 @@
+﻿@page "/"
+
+@code {
+	string url = "";
+	string username = "";
+	string apiKey = "";
+	int numberOfExpectRounds = 0;
+	int numberInTopCut = 16;
+	int n = 1000;
+	TopCutCalculator.TopCutSimulationResult? result = null;
+
+	public async void RunSimulation()
+	{
+		result = await TopCutCalculator.RunSimulations(url, username, apiKey, numberOfExpectRounds, numberInTopCut, n);
+	}
+}
+
+<PageTitle>Home</PageTitle>
+
+<div>
+	<label for="tournament-url">Tournament URL</label>
+	<input id="tournament-url" type="text" @bind="url" />
+</div>
+<div>
+	<label for="player-name">Player Name</label>
+	<input id="player-name" type="text" @bind="username" />
+</div>
+<div>
+	<label for="api-key">Topdeck Api Key</label>
+	<input id="api-key" type="text" @bind="apiKey" />
+</div>
+<div>
+	<label for="expected-rounds">Expected Rounds</label>
+	<input id="expected-rounds" type="number" @bind="numberOfExpectRounds" />
+</div>
+<div>
+	<label for="top-cut">Players in Top Cut</label>
+	<input id="top-cut" type="number" @bind="numberInTopCut" />
+</div>
+<div>
+	<label for="simulations">Number of Simulations</label>
+	<input id="simualtions" type="number" @bind="n" />
+</div>
+<button @onclick="RunSimulation">Run Simulation</button>
+
+@if (result is not null)
+{
+	<p>Simulation run!</p>
+}
