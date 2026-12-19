@@ -6,10 +6,15 @@
     <RootNamespace>cEDH_Console</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <UserSecretsId>0f97cfa6-9bce-4fc3-a697-9a98ecb3c6d2</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\cEDH Top Cut Odds Calculator\cEDH Top Cut Odds Calculator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

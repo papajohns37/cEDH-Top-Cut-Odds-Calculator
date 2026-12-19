@@ -5,21 +5,24 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 
 public static class TopdeckService
 {
-    private static readonly string baseUrl = "https://topdeck-proxy.topdeck-papajohns.workers.dev/";
-    private static readonly HttpClient client = new()
-    {
-        BaseAddress = new Uri(baseUrl),
-    };
+    public const string DefaultWorkerBaseUrl = "https://topdeck-proxy.topdeck-papajohns.workers.dev/";
+    public const string DirectApiBaseUrl = "https://topdeck.gg/api/";
 
-    // Keep a client-side buffer to avoid bursts against the Worker / TopDeck
+    private static readonly HttpClient SharedClient = new();
+    private static IConfiguration? _configuration;
+
     private const int MaxRequestsPerWindow = 45;
     private static readonly TimeSpan WindowDuration = TimeSpan.FromSeconds(60);
 
     private static readonly SemaphoreSlim RateLimitLock = new(1, 1);
     private static readonly Queue<DateTimeOffset> RequestTimestamps = new();
+
+    // Call once in Console Program.cs (with AddUserSecrets<Program>()); leave uncalled in Blazor WASM
+    public static void Configure(IConfiguration configuration) => _configuration = configuration;
 
     public static async Task<Tournament> GetTournament(
         string TID,
@@ -28,24 +31,45 @@ public static class TopdeckService
     {
         await WaitForRateLimitSlotAsync(cancellationToken);
 
+        string? localApiKey = ResolveLocalApiKey();
+        bool useDirectApi = !OperatingSystem.IsBrowser() && !string.IsNullOrWhiteSpace(localApiKey);
+
+        string baseAddress = useDirectApi ? DirectApiBaseUrl : DefaultWorkerBaseUrl;
         string escapedTid = Uri.EscapeDataString(TID.Trim());
-        string path = staffView
-            ? $"tournaments/{escapedTid}?view=staff"
-            : $"tournaments/{escapedTid}";
+        string query = staffView ? "?view=staff" : string.Empty;
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        string relativePath = useDirectApi
+            ? $"v2/tournaments/{escapedTid}{query}"
+            : $"tournaments/{escapedTid}{query}";
 
-        using var response = await client.SendAsync(request, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri(baseAddress), relativePath));
+
+        if (useDirectApi)
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", localApiKey!.Trim());
+        }
+
+        using var response = await SharedClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         var tournament = await response.Content.ReadFromJsonAsync<Tournament>(cancellationToken: cancellationToken);
-
         if (tournament == null)
             throw new Exception("Failed to parse tournament data.");
 
         HandleDroppedPlayers(tournament);
-
         return tournament;
+    }
+
+    private static string? ResolveLocalApiKey()
+    {
+        if (OperatingSystem.IsBrowser())
+            return null;
+
+        string? fromConfig = _configuration?["TopDeck:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(fromConfig))
+            return fromConfig;
+
+        return Environment.GetEnvironmentVariable("TOPDECK_API_KEY");
     }
 
     private static void HandleDroppedPlayers(Tournament tournament)
@@ -70,9 +94,7 @@ public static class TopdeckService
                 DateTimeOffset cutoff = now - WindowDuration;
 
                 while (RequestTimestamps.Count > 0 && RequestTimestamps.Peek() <= cutoff)
-                {
                     RequestTimestamps.Dequeue();
-                }
 
                 if (RequestTimestamps.Count < MaxRequestsPerWindow)
                 {

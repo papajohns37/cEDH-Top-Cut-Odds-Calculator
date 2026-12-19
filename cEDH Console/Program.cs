@@ -1,6 +1,11 @@
 ﻿using Microsoft.Extensions.Configuration;
 
-string apiKey = Prompt("TopDeck API Key: ");
+var config = new ConfigurationBuilder()
+    .AddUserSecrets<Program>(optional: true)
+    .AddEnvironmentVariables()
+    .Build();
+
+TopdeckService.Configure(config);
 
 string url = Prompt("Tournament URL or TID: ");
 string username = Prompt("Player Name: ");
@@ -17,7 +22,6 @@ while (true)
         var result = await TopCutCalculator.RunSimulations(
             url,
             username,
-            apiKey,
             expectedRounds,
             numberInTopCut,
             n);

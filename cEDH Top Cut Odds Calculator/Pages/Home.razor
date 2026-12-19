@@ -40,5 +40,48 @@
 
 @if (result is not null)
 {
-	<p>Simulation run!</p>
+	<div>
+		<p>Current</p>
+		<p>Odds: @{
+				result.OverallOdds.ToString();
+			} </p>
+		<p>
+			Odds: @{
+				result.AverageRank.ToString();
+			}
+		</p>
+	</div>
+	<div>
+		<p>With Win</p>
+		<p>Odds: @{
+				result.OddsWithWin.ToString();
+			} </p>
+		<p>
+			Odds: @{
+				result.AverageRankWithWin.ToString();
+			}
+		</p>
+	</div>
+	<div>
+		<p>With Draw</p>
+		<p>Odds: @{
+				result.OddsWithDraw.ToString();
+			} </p>
+		<p>
+			Odds: @{
+				result.AverageRankWithDraw.ToString();
+			}
+		</p>
+	</div>
+	<div>
+		<p>With Loss</p>
+		<p>Odds: @{
+				result.OddsWithLoss.ToString();
+			} </p>
+		<p>
+			Odds: @{
+				result.AverageRankWithLoss.ToString();
+			}
+		</p>
+	</div>
 }

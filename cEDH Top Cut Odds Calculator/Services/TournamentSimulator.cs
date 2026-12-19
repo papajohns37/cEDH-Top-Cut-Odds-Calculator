@@ -97,8 +97,7 @@ public static class TournamentSimulator
 		}
 
 		//Determine standings
-		//TODO: Byes are likely not being managed correctly right now, it looks like all byes are one table that does not have a winner in the api
-		Dictionary<string, PlayerResults> standings = simulatedTournament.Players.ToDictionary(p => p.Id, p => new PlayerResults(0, new List<string>(), 0, 0.0));
+		Dictionary<string, PlayerResults> standings = simulatedTournament.Rounds.SelectMany(r => r.Tables.SelectMany(t => t.Players.Select(p => p.Id))).Distinct().ToDictionary(p => p, p => new PlayerResults(0, new List<string>(), 0, 0.0));
 		foreach (RoundModel round in simulatedTournament.Rounds)
 		{
 			foreach (Match match in round.Tables)

@@ -3,7 +3,7 @@ export interface Env {
 }
 
 const ALLOWED_ORIGINS = new Set<string>([
-	"https://YOUR-APP.pages.dev",
+	"https://papajohns37.github.io",
 	// Temporarily add your local dev origin while testing, e.g.:
 	// "https://localhost:7001",
 ]);
@@ -75,6 +75,11 @@ export default {
 			"Content-Type",
 			upstream.headers.get("Content-Type") ?? "application/json"
 		);
+
+		console.log("Upstream URL:", upstreamUrl);
+		console.log("Upstream status:", upstream.status);
+		const rawBody = await upstream.clone().text();
+		console.log("Upstream status:", upstream.status, "body:", rawBody);
 
 		return new Response(upstream.body, {
 			status: upstream.status,
