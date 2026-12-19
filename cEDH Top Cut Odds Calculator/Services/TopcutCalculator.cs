@@ -2,10 +2,10 @@
 
 public static class TopCutCalculator
 {
-	public static async Task<TopCutSimulationResult> RunSimulations(string url, string username, string apiKey, int expectedRounds, int numberInTopCut, int n)
+	public static async Task<TopCutSimulationResult> RunSimulations(string url, string username, int expectedRounds, int numberInTopCut, int n)
 	{
 		string TID = GetTID(url);
-		Tournament tournament = await TopdeckService.GetTournament(TID, apiKey);
+		Tournament tournament = await TopdeckService.GetTournament(TID);
 		tournament.ExpectedRounds = expectedRounds;
 		string playerId = tournament.GetPlayerID(username);
 

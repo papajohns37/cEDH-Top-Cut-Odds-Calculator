@@ -3,7 +3,6 @@
 @code {
 	string url = "";
 	string username = "";
-	string apiKey = "";
 	int numberOfExpectRounds = 0;
 	int numberInTopCut = 16;
 	int n = 1000;
@@ -11,7 +10,7 @@
 
 	public async void RunSimulation()
 	{
-		result = await TopCutCalculator.RunSimulations(url, username, apiKey, numberOfExpectRounds, numberInTopCut, n);
+		result = await TopCutCalculator.RunSimulations(url, username, numberOfExpectRounds, numberInTopCut, n);
 	}
 }
 
@@ -24,10 +23,6 @@
 <div>
 	<label for="player-name">Player Name</label>
 	<input id="player-name" type="text" @bind="username" />
-</div>
-<div>
-	<label for="api-key">Topdeck Api Key</label>
-	<input id="api-key" type="text" @bind="apiKey" />
 </div>
 <div>
 	<label for="expected-rounds">Expected Rounds</label>

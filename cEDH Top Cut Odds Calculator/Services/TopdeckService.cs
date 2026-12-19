@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -7,25 +8,32 @@ using System.Threading.Tasks;
 
 public static class TopdeckService
 {
-    private static readonly string baseUrl = "https://topdeck.gg/api/";
+    private static readonly string baseUrl = "https://topdeck-proxy.topdeck-papajohns.workers.dev/";
     private static readonly HttpClient client = new()
     {
         BaseAddress = new Uri(baseUrl),
     };
 
-    // TopDeck v2 GET limit is 50/min; keep a slight buffer (45 per 60s)
+    // Keep a client-side buffer to avoid bursts against the Worker / TopDeck
     private const int MaxRequestsPerWindow = 45;
     private static readonly TimeSpan WindowDuration = TimeSpan.FromSeconds(60);
 
     private static readonly SemaphoreSlim RateLimitLock = new(1, 1);
     private static readonly Queue<DateTimeOffset> RequestTimestamps = new();
 
-    public static async Task<Tournament> GetTournament(string TID, string apiKey, CancellationToken cancellationToken = default)
+    public static async Task<Tournament> GetTournament(
+        string TID,
+        bool staffView = false,
+        CancellationToken cancellationToken = default)
     {
         await WaitForRateLimitSlotAsync(cancellationToken);
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"v2/tournaments/{Uri.EscapeDataString(TID.Trim())}");
-        request.Headers.TryAddWithoutValidation("Authorization", apiKey);
+        string escapedTid = Uri.EscapeDataString(TID.Trim());
+        string path = staffView
+            ? $"tournaments/{escapedTid}?view=staff"
+            : $"tournaments/{escapedTid}";
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
 
         using var response = await client.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -72,7 +80,6 @@ public static class TopdeckService
                     return;
                 }
 
-                // Oldest request in window must age out before a new slot opens
                 DateTimeOffset oldest = RequestTimestamps.Peek();
                 delay = (oldest + WindowDuration) - now + TimeSpan.FromMilliseconds(50);
                 if (delay < TimeSpan.Zero)
