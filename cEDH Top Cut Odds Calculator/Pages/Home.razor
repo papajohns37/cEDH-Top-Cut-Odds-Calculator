@@ -6,11 +6,27 @@
 	int numberOfExpectRounds = 0;
 	int numberInTopCut = 16;
 	int n = 1000;
+	bool simulationRun = false;
+	string? errorMessage = null;
 	TopCutCalculator.TopCutSimulationResult? result = null;
 
 	public async void RunSimulation()
 	{
-		result = await TopCutCalculator.RunSimulations(url, username, numberOfExpectRounds, numberInTopCut, n);
+		simulationRun = true;
+		errorMessage = null;
+		result = null;
+		try
+		{
+			result = await TopCutCalculator.RunSimulations(url, username, numberOfExpectRounds, numberInTopCut, n);
+		}
+		catch (Exception ex)
+		{
+			errorMessage = ex.Message;
+		}
+		finally
+		{
+			simulationRun = false;
+		}
 	}
 }
 
@@ -34,54 +50,38 @@
 </div>
 <div>
 	<label for="simulations">Number of Simulations</label>
-	<input id="simualtions" type="number" @bind="n" />
+	<input id="simulations" type="number" @bind="n" />
 </div>
 <button @onclick="RunSimulation">Run Simulation</button>
 
-@if (result is not null)
+@if (errorMessage is not null)
+{
+	<p style="color: red;">Error: @errorMessage</p>
+}
+else if (simulationRun)
+{
+	<p>Running simulation...</p>
+}
+else if (result is not null)
 {
 	<div>
-		<p>Current</p>
-		<p>Odds: @{
-				result.OverallOdds.ToString();
-			} </p>
-		<p>
-			Odds: @{
-				result.AverageRank.ToString();
-			}
-		</p>
+		<p><strong>Current</strong></p>
+		<p>Odds: @result.OverallOdds.ToString("P2")</p>
+		<p>Avg Rank: @result.AverageRank.ToString("F2")</p>
 	</div>
 	<div>
-		<p>With Win</p>
-		<p>Odds: @{
-				result.OddsWithWin.ToString();
-			} </p>
-		<p>
-			Odds: @{
-				result.AverageRankWithWin.ToString();
-			}
-		</p>
+		<p><strong>With Win</strong></p>
+		<p>Odds: @result.OddsWithWin.ToString("P2")</p>
+		<p>Avg Rank: @result.AverageRankWithWin.ToString("F2")</p>
 	</div>
 	<div>
-		<p>With Draw</p>
-		<p>Odds: @{
-				result.OddsWithDraw.ToString();
-			} </p>
-		<p>
-			Odds: @{
-				result.AverageRankWithDraw.ToString();
-			}
-		</p>
+		<p><strong>With Draw</strong></p>
+		<p>Odds: @result.OddsWithDraw.ToString("P2")</p>
+		<p>Avg Rank: @result.AverageRankWithDraw.ToString("F2")</p>
 	</div>
 	<div>
-		<p>With Loss</p>
-		<p>Odds: @{
-				result.OddsWithLoss.ToString();
-			} </p>
-		<p>
-			Odds: @{
-				result.AverageRankWithLoss.ToString();
-			}
-		</p>
+		<p><strong>With Loss</strong></p>
+		<p>Odds: @result.OddsWithLoss.ToString("P2")</p>
+		<p>Avg Rank: @result.AverageRankWithLoss.ToString("F2")</p>
 	</div>
 }
