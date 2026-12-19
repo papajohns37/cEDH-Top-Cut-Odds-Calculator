@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Text.Json;
 
 public static class TournamentSimulator
 {
@@ -6,19 +7,26 @@ public static class TournamentSimulator
 	static int winPoints = 5;
 	static int drawPoints = 1;
 
+	public static T DeepCopy<T>(T obj)
+	{
+		var json = JsonSerializer.Serialize(obj);
+		return JsonSerializer.Deserialize<T>(json);
+	}
+
 	public static int SimulateTournament(Tournament tournament, string playerId, MatchResult nextPlayerResult = MatchResult.Unknown)
 	{
-		if (tournament.Rounds.Count != 0 && tournament.Rounds.Last().Tables.Any(t => t.Status != "Completed"))
+		Tournament simulatedTournament = DeepCopy<Tournament>(tournament);
+		if (simulatedTournament.Rounds.Count != 0 && simulatedTournament.Rounds.Last().Tables.Any(t => t.Status != "Completed"))
 		{
-			tournament.Rounds.RemoveAt(tournament.Rounds.Count - 1);
+			simulatedTournament.Rounds.RemoveAt(simulatedTournament.Rounds.Count - 1);
 		}
 
-		int startingCount = tournament.Rounds.Count;
-		while (tournament.Rounds.Count != tournament.ExpectedRounds)
+		int startingCount = simulatedTournament.Rounds.Count;
+		while (simulatedTournament.Rounds.Count != simulatedTournament.ExpectedRounds)
 		{
 			RoundModel round = new();
-			round.Round = tournament.Rounds.Count + 1;
-			List<Player> shuffledPlayers = [.. tournament.Players.Shuffle()];
+			round.Round = simulatedTournament.Rounds.Count + 1;
+			List<Player> shuffledPlayers = [.. simulatedTournament.Players.Shuffle()];
 			while (shuffledPlayers.Count() >= 4)
 			{
 				Player[] players = shuffledPlayers.GetRange(0, 4).ToArray();
@@ -27,7 +35,7 @@ public static class TournamentSimulator
 				string? winnerId = null;
 
 				bool isDraw = Random.Shared.NextDouble() < drawRate;
-				if (startingCount == tournament.Rounds.Count && nextPlayerResult != MatchResult.Unknown && players.Any(p => p.Id == playerId))
+				if (startingCount == simulatedTournament.Rounds.Count && nextPlayerResult != MatchResult.Unknown && players.Any(p => p.Id == playerId))
 				{
 					if (nextPlayerResult == MatchResult.Win)
 					{
@@ -63,17 +71,53 @@ public static class TournamentSimulator
 					Players = players,
 					Winner = winner,
 					WinnerId = winnerId,
-					Status = "Completed"
+					Status = "Completed"	
 				};
+
+				round.Tables.Add(match);
 			}
+
+			simulatedTournament.Rounds.Add(round);
 		}
 
 		//Determine standings
-		// Player id -> results
-		Dictionary<string, >
-	}
+		Dictionary<string, PlayerResults> standings = simulatedTournament.Players.ToDictionary(p => p.Id, p => new PlayerResults(0, new List<string>(), 0, 0.0));
+		foreach (RoundModel round in simulatedTournament.Rounds)
+		{
+			foreach (Match match in round.Tables)
+			{
+				foreach (Player p in match.Players)
+				{
+					standings[p.Id].opponentIds.AddRange(match.Players.Where(op => op.Id != p.Id).Select(op => op.Id));
+                    if (match.WinnerId == p.Id)
+					{
+						standings[p.Id].points += winPoints;
+						standings[p.Id].wins += 1;
+                    }
+					else if (match.WinnerId == "Draw")
+					{
+                        standings[p.Id].points += drawPoints;
+                    }
+				}
+			}
+		}
+		//Update OPW
+		foreach (string pId in standings.Keys)
+		{
+			//TODO: Instead of expected rounds, need to account for byes
+			standings[pId].opw = standings[pId].opponentIds
+				.Sum(opId => (double)standings[opId].wins / simulatedTournament.ExpectedRounds) / (double)standings[pId].opponentIds.Count;
+        }
+		simulatedTournament.Players = simulatedTournament.Players.OrderByDescending(p => standings[p.Id].points).ThenByDescending(p => standings[p.Id].opw).ToList();
+		return simulatedTournament.Players.FindIndex(p => p.Id == playerId) + 1;
+    }
 
-	record PlayerResults(int points, List<string> opponentIds, double winRate);
+	class PlayerResults(int points, List<string> opponentIds, int wins, double opw){
+		public int points { get; set; } = points;
+		public List<string> opponentIds { get; set; } = opponentIds;
+		public int wins { get; set; } = wins;
+		public double opw { get; set; } = opw;
+	}
 
 	public enum MatchResult
 	{
