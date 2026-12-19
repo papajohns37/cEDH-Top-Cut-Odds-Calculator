@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy Blazor WASM to GitHub Pages
 
 on:
   push:
@@ -22,14 +22,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+
+      - uses: actions/setup-dotnet@v4
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+          dotnet-version: "9.0.x"
+
+      - name: Publish Blazor WASM
+        run: dotnet publish "cEDH Top Cut Odds Calculator/cEDH Top Cut Odds Calculator.csproj" -c Release -o publish
+
+      - name: Add GitHub Pages SPA fallback
+        run: |
+          cp publish/wwwroot/index.html publish/wwwroot/404.html
+          touch publish/wwwroot/.nojekyll
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: publish/wwwroot
+
       - uses: actions/deploy-pages@v4
         id: deployment
