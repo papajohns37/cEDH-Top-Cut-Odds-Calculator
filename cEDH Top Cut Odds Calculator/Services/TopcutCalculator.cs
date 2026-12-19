@@ -47,7 +47,7 @@ public static class TopCutCalculator
         topCutCount = 0;
         for (int i = 0; i < n; i++)
         {
-            int rank = TournamentSimulator.SimulateTournament(tournament, playerId, TournamentSimulator.MatchResult.Win);
+            int rank = TournamentSimulator.SimulateTournament(tournament, playerId, TournamentSimulator.MatchResult.Draw);
             totalRank += rank;
             if (rank <= numberInTopCut)
             {
@@ -62,7 +62,7 @@ public static class TopCutCalculator
         topCutCount = 0;
         for (int i = 0; i < n; i++)
         {
-            int rank = TournamentSimulator.SimulateTournament(tournament, playerId, TournamentSimulator.MatchResult.Win);
+            int rank = TournamentSimulator.SimulateTournament(tournament, playerId, TournamentSimulator.MatchResult.Loss);
             totalRank += rank;
             if (rank <= numberInTopCut)
             {

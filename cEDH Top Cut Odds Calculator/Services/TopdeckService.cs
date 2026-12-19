@@ -35,7 +35,18 @@ public static class TopdeckService
         if (tournament == null)
             throw new Exception("Failed to parse tournament data.");
 
+        HandleDroppedPlayers(tournament);
+
         return tournament;
+    }
+
+    private static void HandleDroppedPlayers(Tournament tournament)
+    {
+        if (tournament.Rounds.Count == 1)
+            return;
+
+        HashSet<string> playerIds = [.. tournament.Rounds.Last().Tables.SelectMany(t => t.Players.Select(p => p.Id)).Distinct()];
+        tournament.Players.RemoveAll(p => !playerIds.Contains(p.Id));
     }
 
     private static async Task WaitForRateLimitSlotAsync(CancellationToken cancellationToken)

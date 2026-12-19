@@ -46,7 +46,26 @@ namespace cEDH_Top_Cut_Odds_Calculator.Models
 
         public override void Write(Utf8JsonWriter writer, List<RoundModel>? value, JsonSerializerOptions options)
         {
-            JsonSerializer.Serialize(writer, value, options);
+            if (value is null)
+            {
+                writer.WriteNullValue();
+                return;
+            }
+
+            writer.WriteStartArray();
+
+            foreach (RoundModel round in value)
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("round", round.Round);
+
+                writer.WritePropertyName("tables");
+                JsonSerializer.Serialize(writer, round.Tables, options);
+
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
         }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Reflection;
 using System.Text.Json;
 
 public static class TournamentSimulator
@@ -27,9 +28,12 @@ public static class TournamentSimulator
 			RoundModel round = new();
 			round.Round = simulatedTournament.Rounds.Count + 1;
 			List<Player> shuffledPlayers = [.. simulatedTournament.Players.Shuffle()];
+			//TODO: Refactor this based on the following pattern:
+			//1. Pair players into matches using an interface which can either be random or an attempt to copy topdeck
+			//2. Determine the match results randomly
 			while (shuffledPlayers.Count() >= 4)
 			{
-				Player[] players = shuffledPlayers.GetRange(0, 4).ToArray();
+				Player[] players = [.. shuffledPlayers.GetRange(0, 4)];
 				shuffledPlayers.RemoveRange(0, 4);
 				string? winner = null;
 				string? winnerId = null;
@@ -71,16 +75,29 @@ public static class TournamentSimulator
 					Players = players,
 					Winner = winner,
 					WinnerId = winnerId,
-					Status = "Completed"	
+					Status = "Completed"
 				};
 
 				round.Tables.Add(match);
 			}
 
-			simulatedTournament.Rounds.Add(round);
+			if (shuffledPlayers.Count > 0)
+			{
+
+                Match match = new()
+                {
+                    Players = [.. shuffledPlayers],
+                    Status = "Completed",
+                    Table = "Byes"
+                };
+                round.Tables.Add(match);
+            }
+
+            simulatedTournament.Rounds.Add(round);
 		}
 
 		//Determine standings
+		//TODO: Byes are likely not being managed correctly right now, it looks like all byes are one table that does not have a winner in the api
 		Dictionary<string, PlayerResults> standings = simulatedTournament.Players.ToDictionary(p => p.Id, p => new PlayerResults(0, new List<string>(), 0, 0.0));
 		foreach (RoundModel round in simulatedTournament.Rounds)
 		{
@@ -89,7 +106,7 @@ public static class TournamentSimulator
 				foreach (Player p in match.Players)
 				{
 					standings[p.Id].opponentIds.AddRange(match.Players.Where(op => op.Id != p.Id).Select(op => op.Id));
-                    if (match.WinnerId == p.Id)
+                    if (match.WinnerId == p.Id || match.Table == "Byes")
 					{
 						standings[p.Id].points += winPoints;
 						standings[p.Id].wins += 1;
@@ -105,6 +122,7 @@ public static class TournamentSimulator
 		foreach (string pId in standings.Keys)
 		{
 			//TODO: Instead of expected rounds, need to account for byes
+			//TODO: Audit opw since something seems like it is still wrong here
 			standings[pId].opw = standings[pId].opponentIds
 				.Sum(opId => (double)standings[opId].wins / simulatedTournament.ExpectedRounds) / (double)standings[pId].opponentIds.Count;
         }

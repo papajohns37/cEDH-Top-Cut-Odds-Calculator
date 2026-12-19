@@ -8,4 +8,7 @@ public record class Match
     [JsonPropertyName("winner_id")]
     public string? WinnerId { get; set; } = null;
     public string Status { get; set; } = "";
+    [JsonPropertyName("table")]
+    [JsonConverter(typeof(FlexibleStringConverter))]
+    public string? Table { get; set; }
 }
