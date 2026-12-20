@@ -4,9 +4,22 @@ export interface Env {
 
 const ALLOWED_ORIGINS = new Set<string>([
 	"https://papajohns37.github.io",
-	// Temporarily add your local dev origin while testing, e.g.:
-	// "https://localhost:7001",
+	//"https://localhost:7086",
 ]);
+
+function getEffectiveOrigin(request: Request): string | null {
+	const origin = request.headers.get("Origin");
+	if (origin) return origin;
+
+	const referer = request.headers.get("Referer");
+	if (!referer) return null;
+
+	try {
+		return new URL(referer).origin;
+	} catch {
+		return null;
+	}
+}
 
 function corsHeaders(origin: string | null): Headers {
 	const headers = new Headers({
@@ -24,18 +37,21 @@ function corsHeaders(origin: string | null): Headers {
 
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
-		const origin = request.headers.get("Origin");
+		const effectiveOrigin = getEffectiveOrigin(request);
 		const url = new URL(request.url);
 
 		if (request.method === "OPTIONS") {
 			return new Response(null, {
 				status: 204,
-				headers: corsHeaders(origin),
+				headers: corsHeaders(effectiveOrigin),
 			});
 		}
 
-		if (!origin || !ALLOWED_ORIGINS.has(origin)) {
-			return new Response("Forbidden", { status: 403 });
+		if (!effectiveOrigin || !ALLOWED_ORIGINS.has(effectiveOrigin)) {
+			return new Response("Forbidden", {
+				status: 403,
+				headers: corsHeaders(effectiveOrigin),
+			});
 		}
 
 		const tidMatch = url.pathname.match(/^\/tournaments\/([A-Za-z0-9_-]+)$/);
@@ -43,7 +59,7 @@ export default {
 
 		const headers = new Headers({
 			"Authorization": env.TOPDECK_API_KEY,
-			"Content-Type": "application/json",
+			"Accept": "application/json",
 		});
 
 		const init: RequestInit = {
@@ -53,33 +69,38 @@ export default {
 
 		if (request.method === "GET" && tidMatch) {
 			const query = new URLSearchParams();
-			const view = url.searchParams.get("view");
-			if (view === "staff") {
+			if (url.searchParams.get("view") === "staff") {
 				query.set("view", "staff");
 			}
 			const qs = query.toString();
 			upstreamUrl = `https://topdeck.gg/api/v2/tournaments/${tidMatch[1]}${qs ? `?${qs}` : ""}`;
 		} else if (request.method === "POST" && url.pathname === "/tournaments") {
 			upstreamUrl = "https://topdeck.gg/api/v2/tournaments";
+			headers.set("Content-Type", "application/json");
 			init.body = await request.text();
+		} else if (tidMatch || url.pathname === "/tournaments") {
+			return new Response("Method not allowed", {
+				status: 405,
+				headers: corsHeaders(effectiveOrigin),
+			});
 		} else {
 			return new Response("Not found", {
 				status: 404,
-				headers: corsHeaders(origin),
+				headers: corsHeaders(effectiveOrigin),
 			});
 		}
 
 		const upstream = await fetch(upstreamUrl, init);
-		const responseHeaders = corsHeaders(origin);
+		const responseHeaders = corsHeaders(effectiveOrigin);
 		responseHeaders.set(
 			"Content-Type",
 			upstream.headers.get("Content-Type") ?? "application/json"
 		);
 
-		console.log("Upstream URL:", upstreamUrl);
-		console.log("Upstream status:", upstream.status);
-		const rawBody = await upstream.clone().text();
-		console.log("Upstream status:", upstream.status, "body:", rawBody);
+		if (!upstream.ok) {
+			const errBody = await upstream.clone().text();
+			console.warn("Upstream error:", upstreamUrl, upstream.status, errBody);
+		}
 
 		return new Response(upstream.body, {
 			status: upstream.status,
